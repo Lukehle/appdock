@@ -11,6 +11,7 @@ const path = require('path');
 // require time).
 process.env.APP_PORT = String(17000 + Math.floor(Math.random() * 4000));
 process.env.APP_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'appdock-srv-'));
+process.env.APPDOCK_CONTROL_TOKEN = 'test-control-token-at-least-32-bytes-long';
 delete process.env.APP_CONFIG;
 
 const { server, config } = require('../server');
@@ -21,7 +22,7 @@ test.after(() => new Promise((resolve) => server.close(resolve)));
 
 async function api(pathname, body, headers = {}) {
   const res = await fetch(`${BASE}${pathname}`, body
-    ? { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }
+    ? { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.APPDOCK_CONTROL_TOKEN}`, ...headers }, body: JSON.stringify(body) }
     : { headers });
   return { status: res.status, data: await res.json().catch(() => null), res };
 }
@@ -53,6 +54,21 @@ test('static UI serves with a CSP; path traversal is contained', async () => {
   assert.match(res.headers.get('content-security-policy') || '', /default-src 'self'/);
   const sneaky = await fetch(`${BASE}/..%2f..%2fserver.js`);
   assert.equal(sneaky.status, 404);
+});
+
+test('mutations require the per-install control token', async () => {
+  const noToken = await fetch(`${BASE}/api/approvals/draft`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ lane: 'local-file', title: 'unauthorized', payload: { filename: 'x', body: 'x' } }),
+  });
+  assert.equal(noToken.status, 401);
+  const wrongToken = await fetch(`${BASE}/api/approvals/draft`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: 'Bearer wrong-token' },
+    body: '{}',
+  });
+  assert.equal(wrongToken.status, 401);
 });
 
 test('kv write + read round-trip; GET on a write route does nothing', async () => {

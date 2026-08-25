@@ -20,9 +20,23 @@ window.addEventListener('hashchange', route);
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-async function api(path, body) {
-  const res = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+async function api(path, body, retry = true) {
+  const token = sessionStorage.getItem('appdock-control-token');
+  const res = await fetch(path, body ? {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  } : undefined);
   const data = await res.json();
+  if (res.status === 401 && body && retry) {
+    const supplied = prompt('Control token (see the token-file path printed by the app server):');
+    if (!supplied) throw new Error('Control token required');
+    sessionStorage.setItem('appdock-control-token', supplied.trim());
+    return api(path, body, false);
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }

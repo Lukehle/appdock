@@ -59,7 +59,7 @@ function load(dbPath) {
     } catch {
       throw new Error(
         `no SQLite available: node:sqlite failed (${builtinError.message}) and better-sqlite3 is not installed. ` +
-          `Use Node >= 22.5, or: npm install better-sqlite3`
+          `Use Node >= 22.13.0, or: npm install better-sqlite3`
       );
     }
   }

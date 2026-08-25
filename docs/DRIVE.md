@@ -19,7 +19,7 @@ this — it refuses a cloud-looking data dir unless explicitly forced.
 
 ## Setup, each machine (once)
 
-1. Make sure Node ≥ 22 is installed (`node --version`; Homebrew or nodejs.org).
+1. Make sure Node ≥ 22.13.0 is installed (`node --version`; Homebrew or nodejs.org).
 2. In the Drive folder: `cd shell/mac && ./make-app.sh "Your App Name"`.
 3. Double-click the generated `.app`. First launch on a machine that received
    the folder via sync may need right-click → Open (Gatekeeper), or
@@ -54,4 +54,5 @@ data dir. That is the corruption path this whole page exists to prevent.
   one-time right-click → Open, or `xattr -cr`, clears it. `make-app.sh` clears
   it at creation time for the machine that created it.
 - If the org manages the Macs, confirm with IT that running local Node servers
-  is acceptable — this app binds localhost only, which is usually the easy yes.
+  is acceptable — this app binds localhost and requires its per-install control token
+  for every mutation, which is usually the easy yes.

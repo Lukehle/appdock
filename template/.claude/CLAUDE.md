@@ -9,7 +9,7 @@ them, never to regenerate them.
 - `server.js` — add routes to the existing chain. Never scaffold a new server,
   never introduce a framework without an ADR.
 - `db/lib.js` — the SQLite seam. Never import a driver anywhere else.
-- `db/migrations.js` — APPEND idempotent DDL; never edit or reorder old entries.
+- `db/migrations.js` — append a new numbered migration; never edit, reuse, or reorder applied versions.
 - `approvals/queue.js` — the human-gate state machine. Register new lanes as
   adapters; NEVER add a second write-path to the outside world around it.
 - `web/app.js` — add routes to `ROUTES` and render functions. No build step, no

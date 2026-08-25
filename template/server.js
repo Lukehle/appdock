@@ -11,6 +11,7 @@
 // Replace the /api/data handler and register your lanes; leave the shape alone.
 
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { loadConfig } = require('./lib/config');
@@ -20,6 +21,8 @@ const { createQueue } = require('./approvals/queue');
 
 const APP_ROOT = __dirname;
 const config = loadConfig(APP_ROOT);
+fs.mkdirSync(config.dataDir, { recursive: true });
+const controlToken = loadControlToken(config);
 const db = openDatabase(config.dbPath);
 migrate(db);
 
@@ -56,6 +59,30 @@ const queue = createQueue({ db, adapters, gate, approvers: config.approvers });
 
 // ---------------------------------------------------------------- helpers
 const MAX_BODY = 1024 * 1024;
+function loadControlToken(appConfig) {
+  const fromEnv = process.env.APPDOCK_CONTROL_TOKEN;
+  if (fromEnv) {
+    if (Buffer.byteLength(fromEnv) < 32) throw new Error('APPDOCK_CONTROL_TOKEN must be at least 32 bytes');
+    return fromEnv;
+  }
+  const tokenPath = path.join(appConfig.dataDir, '.appdock-control-token');
+  if (!fs.existsSync(tokenPath)) {
+    fs.writeFileSync(tokenPath, `${crypto.randomBytes(32).toString('base64url')}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  }
+  try { fs.chmodSync(tokenPath, 0o600); } catch { /* best effort on filesystems without POSIX modes */ }
+  const token = fs.readFileSync(tokenPath, 'utf8').trim();
+  if (Buffer.byteLength(token) < 32) throw new Error(`control token at ${tokenPath} is too short; delete it and restart`);
+  return token;
+}
+
+function authorized(req) {
+  const bearer = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1];
+  const supplied = bearer || String(req.headers['x-appdock-token'] || '');
+  const expectedBytes = Buffer.from(controlToken);
+  const suppliedBytes = Buffer.from(supplied);
+  return suppliedBytes.length === expectedBytes.length && crypto.timingSafeEqual(suppliedBytes, expectedBytes);
+}
+
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -94,6 +121,11 @@ const server = http.createServer(async (req, res) => {
   const u = new URL(req.url, `http://${req.headers.host}`);
 
   try {
+    if (u.pathname.startsWith('/api/') && req.method !== 'GET' && !authorized(req)) {
+      res.setHeader('www-authenticate', 'Bearer realm="appdock-control"');
+      return json(res, 401, { error: 'control token required for mutations' });
+    }
+
     // reads ------------------------------------------------------------
     if (u.pathname === '/health') return json(res, 200, { ok: true, app: config.appName, stub: config.stub });
     if (u.pathname === '/api/data') {
@@ -144,6 +176,9 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(config.port, '127.0.0.1', () => {
     console.log(`[${config.appName}] http://127.0.0.1:${config.port} data=${config.dataDir} db=${db.engine}${config.stub ? ' (stub config)' : ''}`);
+    if (!process.env.APPDOCK_CONTROL_TOKEN) {
+      console.log(`[${config.appName}] mutation token: ${path.join(config.dataDir, '.appdock-control-token')} (mode 0600 where supported)`);
+    }
   });
 }
 

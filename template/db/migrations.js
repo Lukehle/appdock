@@ -1,15 +1,16 @@
 'use strict';
 
-// Migrations as idempotent DDL, re-run on every boot. No version table, no
-// migration framework: every statement is CREATE ... IF NOT EXISTS (or a
-// trigger guarded the same way), so running the full list is always safe.
-// To evolve the schema, APPEND statements — never edit or remove old ones.
+const crypto = require('crypto');
+
+// Ordered, versioned migrations. Applied versions and checksums are recorded so
+// ALTER statements run exactly once and editing an already-applied migration
+// fails loudly instead of silently producing divergent schemas.
 //
 // The audit table is append-only at the SQLite layer: UPDATE and DELETE are
 // blocked by triggers with RAISE(ABORT), not by app-level discipline. An audit
 // log the app can quietly rewrite is a diary, not an audit.
 
-const MIGRATIONS = [
+const BASE_SCHEMA = [
   // -- app data: replace/extend with your domain tables (append-only) --------
   `CREATE TABLE IF NOT EXISTS kv (
      key TEXT PRIMARY KEY,
@@ -61,8 +62,55 @@ const MIGRATIONS = [
      BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END`,
 ];
 
-function migrate(db) {
-  for (const sql of MIGRATIONS) db.exec(sql);
+const MIGRATIONS = [
+  { version: 1, name: 'base-schema', statements: BASE_SCHEMA },
+];
+
+function migrationChecksum(migration) {
+  return crypto.createHash('sha256').update(migration.statements.join('\n-- statement --\n')).digest('hex');
+}
+
+function migrate(db, migrations = MIGRATIONS) {
+  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    checksum TEXT NOT NULL,
+    applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  let priorVersion = 0;
+  for (const migration of migrations) {
+    if (!Number.isInteger(migration.version) || migration.version <= priorVersion) {
+      throw new Error('migrations must have unique, strictly increasing positive integer versions');
+    }
+    if (!Array.isArray(migration.statements) || migration.statements.length === 0) {
+      throw new Error(`migration ${migration.version} has no statements`);
+    }
+    priorVersion = migration.version;
+    const checksum = migrationChecksum(migration);
+    let began = false;
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      began = true;
+      const applied = db.prepare('SELECT name, checksum FROM schema_migrations WHERE version = ?').get(migration.version);
+      if (applied) {
+        if (applied.name !== migration.name || applied.checksum !== checksum) {
+          throw new Error(`applied migration ${migration.version} (${applied.name}) was modified`);
+        }
+      } else {
+        for (const sql of migration.statements) db.exec(sql);
+        db.prepare('INSERT INTO schema_migrations (version, name, checksum) VALUES (?, ?, ?)')
+          .run(migration.version, migration.name, checksum);
+      }
+      db.exec('COMMIT');
+      began = false;
+    } catch (error) {
+      if (began) {
+        try { db.exec('ROLLBACK'); } catch { /* preserve the original migration error */ }
+      }
+      throw error;
+    }
+  }
 }
 
 function audit(db, event, itemId = '', detail = '', actor = 'app') {
@@ -70,4 +118,4 @@ function audit(db, event, itemId = '', detail = '', actor = 'app') {
     .run(actor, event, itemId, typeof detail === 'string' ? detail : JSON.stringify(detail));
 }
 
-module.exports = { MIGRATIONS, migrate, audit };
+module.exports = { MIGRATIONS, migrate, audit, migrationChecksum };

@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Local-first app built from the appdock template. Zero dependencies by default.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/approvals.test.js test/config.test.js test/db.test.js test/server.test.js",
