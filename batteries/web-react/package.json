@@ -1,0 +1,17 @@
+{
+  "name": "appdock-web-batteries",
+  "private": true,
+  "description": "Pinned web-tier upgrade manifest. Copy into a web/ workspace when the UI seam is earned. See batteries/README.md.",
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "vite": "^5.4.21",
+    "vitest": "^2.0.0",
+    "@testing-library/react": "^16.0.0",
+    "jsdom": "^25.0.0",
+    "@playwright/test": "^1.48.0",
+    "@axe-core/playwright": "^4.10.0"
+  }
+}

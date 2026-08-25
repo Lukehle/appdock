@@ -1,0 +1,11 @@
+{
+  "name": "appdock-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first app built from the appdock template. Zero dependencies by default.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/approvals.test.js test/config.test.js test/db.test.js test/server.test.js",
+    "gates": "npm test && node ../gates/check-contrast.mjs web/styles.css"
+  }
+}

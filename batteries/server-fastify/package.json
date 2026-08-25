@@ -1,0 +1,13 @@
+{
+  "name": "appdock-server-batteries",
+  "private": true,
+  "description": "Pinned server-tier upgrade manifest. Copy dependencies into your app's package.json when the server seam is earned. See batteries/README.md.",
+  "dependencies": {
+    "fastify": "^5.0.0",
+    "@fastify/static": "^9.1.0",
+    "@fastify/websocket": "^11.0.0",
+    "better-sqlite3": "^12.0.0",
+    "zod": "^3.23.0",
+    "nanoid": "^5.0.0"
+  }
+}

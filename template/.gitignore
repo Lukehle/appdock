@@ -1,0 +1,10 @@
+# Real config and data never enter git; the sample is the committed contract.
+config/config.json
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+node_modules/
+logs/
+.DS_Store

@@ -1,0 +1,9 @@
+{
+  "appName": "appdock-app",
+  "port": 7480,
+  "dataDir": "",
+  "approvers": [],
+  "envSlots": {
+    "exampleServiceToken": "EXAMPLE_SERVICE_TOKEN"
+  }
+}
