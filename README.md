@@ -61,6 +61,18 @@ UI (localhost, read-mostly)  →  server (explicit POST writes only)
 Automation goes up to the button; a person presses it. There is no other
 outbound path, and the template's own CLAUDE.md forbids adding one casually.
 
+## First run on the Mac — the three things that go wrong
+
+1. **Gatekeeper**: an `.app` that arrived via Drive sync may be quarantined — one
+   right-click → Open, or `xattr -cr "Your App.app"`. `make-app.sh` clears it on the
+   machine that built it.
+2. **Node not found**: the launcher checks Homebrew paths (`/opt/homebrew/bin`,
+   `/usr/local/bin`) and shows a dialog if Node is genuinely absent — install from
+   nodejs.org or `brew install node`, then relaunch.
+3. **Server won't start**: logs are at `~/Library/Logs/appdock/server.log`; a `STOP`
+   file in the data dir blocks all approval executions by design — check for it
+   before debugging deeper.
+
 ## Honesty notes
 
 - The Mac shell scripts were authored off-Mac and are syntax-checked but not
